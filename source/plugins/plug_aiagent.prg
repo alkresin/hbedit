@@ -20,7 +20,7 @@ STATIC nStatus
 
 FUNCTION plug_aiagent( oEdit, cPath )
 
-   LOCAL cHrb := "aiagent_class.hrb", cProjPath
+   LOCAL cHrb := "aiagent_class.hrb", cProjPath, arr, i
    LOCAL cName := "$AI Agent"
    LOCAL bWPane := {|o,l,y|
       LOCAL nCol := Col(), nRow := Row()
@@ -88,6 +88,16 @@ FUNCTION plug_aiagent( oEdit, cPath )
          ENDIF
          IF !hb_dirExists( cProjPath + LLM_Service():cPromptsDir )
             MakeDir( cProjPath + LLM_Service():cPromptsDir )
+            IF !Empty( arr := Directory( cPlugPath + LLM_Service():cPromptsDir + hb_ps() + "sys_*.txt" ) )
+               hb_AIns( arr, 1, "None" + Space(18), .T. )
+               FOR i := 2 TO Len( arr )
+                  arr[i] := arr[i,1]
+               NEXT
+               IF ( i := FMenu( oEdit, arr, oEdit:y1+2, oEdit:x1+4,,,,,,,,,, "Select sys.prompt" ) ) > 1
+                  hb_vfCopyFile( cPlugPath + LLM_Service():cPromptsDir + hb_ps() + arr[i], ;
+                    cProjPath + LLM_Service():cPromptsDir + hb_ps() + "system.txt"  )
+               ENDIF
+            ENDIF
          ENDIF
       ENDIF
    ENDIF
@@ -158,6 +168,9 @@ STATIC FUNCTION hag_OnKey( oEdit, nKeyExt )
       hb_cdpSelect( oClient:cp )
       RETURN -1
 
+   ELSEIF nKey == K_F10
+      hag_SaveSession()
+      RETURN 0
    ENDIF
 
    RETURN 0
@@ -165,7 +178,7 @@ STATIC FUNCTION hag_OnKey( oEdit, nKeyExt )
 STATIC FUNCTION hag_Menu()
 
    LOCAL aMenu := { {"New prompt",,,"F3"}, {"Run agent cycle",,,"F5"}, ;
-   {"Clear context",,}, {"Change model",,}, {"Exit",,,"F10"} }
+   {"Clear context",,}, {"Load saved session",,}, {"Change model",,}, {"Exit",,,"F10"} }
    LOCAL i, xVal
 
    i := FMenu( oClient, aMenu, oClient:y1+2, oClient:x1+4 )
@@ -176,10 +189,14 @@ STATIC FUNCTION hag_Menu()
       hag_InitCycle()
 
    ELSEIF i == 3
+      hag_SaveSession()
       oService:ClearContext()
       hag_Textout( Chr(10) + '"' + Replicate( '-', 24 ) + '"' + Chr(10) )
 
    ELSEIF i == 4
+      hag_LoadSession()
+
+   ELSEIF i == 5
       IF !Empty( xVal := hag_SelectModel() )
          oService := xVal
          hag_Textout( Chr(10) + oService:id + ": " + oService:cUrl )
@@ -216,7 +233,10 @@ STATIC FUNCTION hag_Ask( lContinue )
       hag_Textout( '"------ Answer ------"' )
       edi_Wait( "Wait..." )
       oService:cPrompt := cPrompt
-      oService:Send()
+      IF !oService:Send()
+         hag_Textout( "Error sending prompt" )
+         RETURN Nil
+      ENDIF
    ENDIF
 
    aAnswer := Wait4Ans()
@@ -224,7 +244,11 @@ STATIC FUNCTION hag_Ask( lContinue )
    IF Valtype( aAnswer ) == "C"
       RETURN Nil
    ELSEIF !Empty( aAnswer )
-      hag_Textout( aAnswer[1] )
+      IF Len( aAnswer ) == 1
+         hag_Textout( hb_ValToExp( aAnswer ) )
+      ELSE
+         hag_Textout( aAnswer[1] )
+      ENDIF
    ELSE
       hag_Textout( "No answer" )
    ENDIF
@@ -278,6 +302,7 @@ STATIC FUNCTION hag_Cycle( lContinue )
    IF Empty( lContinue )
       oService:lFinish := .F.
       IF lClear == Nil .OR. lClear
+         hag_SaveSession()
          oService:ClearContext()
       ENDIF
       IF Empty( nCycles ); nCycles := oService:nCyclesMax; ENDIF
@@ -305,6 +330,9 @@ STATIC FUNCTION hag_Cycle( lContinue )
          oService:hOpt["cycle"][2] -= n
          RETURN Nil
       ELSEIF Empty( aAns )
+         EXIT
+      ELSEIF Len( aAns ) == 1
+         hag_Textout( hb_ValToExp( aAns ) )
          EXIT
       ENDIF
 
@@ -483,6 +511,42 @@ STATIC FUNCTION hag_SelectModel()
    ENDIF
 
    RETURN oNew
+
+STATIC FUNCTION hag_LoadSession()
+
+   LOCAL aSess := hb_Directory( LLM_Service():cProjPath + "sess_*.txt" ), i, cBuff, arr
+
+   IF Empty( aSess )
+      edi_Alert( "No saved sessions" )
+      RETURN Nil
+   ENDIF
+
+   IF ( i := FMenu( oClient, aSess, oClient:y1+2, oClient:x1+4 ) ) > 0
+      hb_JsonDecode( Memoread( LLM_Service():cProjPath + aSess[i], @arr ) )
+      IF !Empty( arr )
+         oService:aHistory := arr
+         FOR i := 1 TO Len( arr )
+         NEXT
+      ELSE
+         edi_Alert( "Error restoring session" )
+      ENDIF
+
+   ENDIF
+
+   RETURN Nil
+
+STATIC FUNCTION hag_SaveSession()
+
+   LOCAL cFile, cTime
+
+   IF !Empty( oService:aHistory ) .AND. edi_Alert( "Save current session?", "No", "Yes" ) == 2
+      cTime := Time()
+      cFile := "sess_" + Substr( Dtos(Date()),3 ) + "_" + Left(cTime,2) + ;
+         Substr(cTime,4,2) + Substr(cTime,6,2) + ".txt"
+         hb_MemoWrit( cFile, hb_JsonEncode( oService:aHistory, .T. ) )
+   ENDIF
+
+   RETURN Nil
 
 STATIC FUNCTION SetSyntax( cLang )
 

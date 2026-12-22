@@ -608,7 +608,7 @@ METHOD Send( cModel ) CLASS LLM_Llama
       lRes := leto_MemoWrite( cFile, cContent )
       IF !lRes
          ::Log( "Can't write to " + cFile, "Error" )
-         RETURN Nil
+         RETURN .F.
       ENDIF
       ::cFileAns := "hag_" + Substr(DtoS(Date()),3) + "_" + Ltrim(Str(Seconds()))
       cCmd := "curl -s " + ::cUrl + ::cEndPoint + ;
@@ -621,12 +621,11 @@ METHOD Send( cModel ) CLASS LLM_Llama
       leto_Disconnect()
 
       ::cAns := cContent
-      RETURN Nil
-      //RETURN ::ParseResult( cContent )
+      RETURN .T.
    ENDIF
 
    ::Log( "Can't connect to " + ::leto_addr, "Error" )
-   RETURN Nil
+   RETURN .F.
 
 METHOD GetAnswer() CLASS LLM_Llama
 
@@ -700,7 +699,7 @@ METHOD Send( cModel ) CLASS LLM_Gigachat
          ::key := pArr["access_token"]
       ELSE
          ::Log( "Can't get token", "Error" )
-         RETURN Nil
+         RETURN .F.
       ENDIF
    ENDIF
 

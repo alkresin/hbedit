@@ -663,7 +663,7 @@ HB_FUNC( CEDI_RUNAPP )
 }
 
 #define  CMD_ARGS_MAX 32
-#define  CMD_LINE_MAX 256
+#define  CMD_LINE_MAX 4096
 
 typedef struct {
 
