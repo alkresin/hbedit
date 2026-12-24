@@ -183,7 +183,7 @@ METHOD ParseResult( cResult ) CLASS LLM_Service
       ( Empty( arr := hb_hGetDef( pArr, "choices", Nil ) ) .AND. ;
       ( Empty( pArr := hb_hGetDef( pArr, "result", Nil ) ) .OR. ;
       Empty( arr := hb_hGetDef( pArr, "choices", Nil ) ) ) )
-      RETURN {}
+      RETURN { cResult }
    ENDIF
 
    cContent := arr[1]["message"]["content"]
@@ -374,6 +374,7 @@ METHOD AddSkills() CLASS LLM_Service
 METHOD ClearContext() CLASS LLM_Service
 
    ::aHistory := {}
+   ::aTools := {}
    ::nCyclesCurr := 0
 
    RETURN Nil
