@@ -162,6 +162,8 @@ FUNCTION edi_MsgGet_ext( cText, y1, x1, y2, x2, cp, lF10, lReadOnly, cTitle, lNo
          cRes := Trim( oNew:ToString( Chr(10) ) )
          oNew:lClose := .T.
          RestScreen( y1-1, x1-1, y2+3, x2+1, cBuff )
+         DevPos( nRow, nCol )
+         SetCursor( oldCurs )
          RETURN -1
       ELSEIF nKey == K_F10
          IF !Empty(lF10)

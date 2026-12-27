@@ -42,6 +42,7 @@ CLASS LLM_Service
    DATA cPrompt    INIT ""
    DATA aHistory   INIT {}
    DATA nCyclesCurr INIT 0
+   DATA nSecStart
    DATA hOpt
 
    DATA cUrl
@@ -55,7 +56,7 @@ CLASS LLM_Service
    METHOD Init( pOptions )
    METHOD SetQuery( cModel )
    METHOD ParsePrompt( cText )
-   METHOD ParseResult( cResult )
+   METHOD ParseResult( cResult, nSec )
    METHOD SetSystemPrompt( cText, lAddTools )
    METHOD LoadTools( arr )
    METHOD AddTools( arr )
@@ -172,10 +173,10 @@ METHOD ParsePrompt( cText ) CLASS LLM_Service
 
    RETURN cText
 
-METHOD ParseResult( cResult ) CLASS LLM_Service
+METHOD ParseResult( cResult, nSec ) CLASS LLM_Service
 
    LOCAL pArr, arr, arr1, cContent, cReason, nPos, nPos2, cToolName, aTools := {}, i
-   LOCAL pArr1, nPromptTokens, nComplTokens
+   LOCAL pArr1, nPromptTokens, nComplTokens, cModel
 
    ::Log( cResult, "<--" )
    hb_jsonDecode( cResult, @pArr )
@@ -211,13 +212,14 @@ METHOD ParseResult( cResult ) CLASS LLM_Service
    IF !Empty( pArr1 := hb_hGetDef( pArr, "usage", Nil ) )
       nComplTokens := pArr1["completion_tokens"]
       nPromptTokens := pArr1["prompt_tokens"]
+      cModel := hb_fnameName( hb_hGetDef( pArr, "model", "" ) )
       IF !File( ::cProjPath + "stat.dbf" )
-         dbCreate( ::cProjPath + "stat.dbf", { {"URL","C",32,0}, {"DT","D",8,0}, {"TM","C",8,0}, {"TOK_TO","N",7,0}, {"TOK_FROM","N",7,0} } )
+         dbCreate( ::cProjPath + "stat.dbf", { {"URL","C",30,0}, {"MODEL","C",30,0}, {"DT","D",8,0}, {"TM","C",8,0}, {"TOK_TO","N",7,0}, {"TOK_FROM","N",7,0}, {"SECONDS","N",5,0} } )
       ENDIF
       USE (::cProjPath + "stat.dbf") NEW SHARED
       APPEND BLANK
-      REPLACE URL WITH Left(::cUrl,32), DT WITH Date(), TM WITH Time(), ;
-         TOK_TO WITH nPromptTokens, TOK_FROM WITH nComplTokens
+      REPLACE URL WITH Left(::cUrl,30), MODEL WITH Left(cModel,30), DT WITH Date(), TM WITH Time(), ;
+         TOK_TO WITH nPromptTokens, TOK_FROM WITH nComplTokens, SECONDS WITH nSec
       USE
    ENDIF
 
@@ -506,23 +508,13 @@ METHOD Send( cModel ) CLASS LLM_OpenAI
       ::pApp := Nil
       RETURN .F.
    ENDIF
-   /*
-   DO WHILE _ReadFromConsoleApp( ::pApp ) != Nil
-      Inkey( 0.1 )
-   ENDDO
-   _EndConsoleApp( ::pApp )
-   ::pApp := Nil
-   cResult := Memoread( ::cFileAns )
-   */
-   //_Sleep( 100 )
-   //FErase( "body.json" )
-   //FErase( ::cFileAns )
+   ::nSecStart := Seconds()
 
-   RETURN .T.  //::ParseResult( cResult )
+   RETURN .T.
 
 METHOD GetAnswer() CLASS LLM_OpenAI
 
-   LOCAL cResult
+   LOCAL cResult, nSec
 
    IF Empty( ::pApp )
       RETURN {}
@@ -533,7 +525,9 @@ METHOD GetAnswer() CLASS LLM_OpenAI
       cResult := Memoread( ::cFileAns )
       FErase( "body.json" )
       FErase( ::cFileAns )
-      RETURN ::ParseResult( cResult )
+      nSec := Seconds()
+      nSec := Iif( nSec > ::nSecStart, nSec - ::nSecStart, 86400 - ::nSecStart + nSec )
+      RETURN ::ParseResult( cResult, nSec )
    ENDIF
 
    RETURN Nil
@@ -622,6 +616,7 @@ METHOD Send( cModel ) CLASS LLM_Llama
       leto_Disconnect()
 
       ::cAns := cContent
+      ::nSecStart := Seconds()
       RETURN .T.
    ENDIF
 
@@ -630,7 +625,7 @@ METHOD Send( cModel ) CLASS LLM_Llama
 
 METHOD GetAnswer() CLASS LLM_Llama
 
-   LOCAL cAns
+   LOCAL cAns, nSec
 
    IF Empty( ::leto_addr )
       RETURN ::Super:GetAnswer()
@@ -642,7 +637,9 @@ METHOD GetAnswer() CLASS LLM_Llama
          cAns := leto_MemoRead( ::leto_path + ::cFileAns )
          leto_FErase( ::leto_path + ::cFileAns )
          leto_Disconnect()
-         RETURN ::ParseResult( cAns )
+         nSec := Seconds()
+         nSec := Iif( nSec > ::nSecStart, nSec - ::nSecStart, 86400 - ::nSecStart + nSec )
+         RETURN ::ParseResult( cAns, nSec )
       ENDIF
       leto_Disconnect()
       RETURN Nil

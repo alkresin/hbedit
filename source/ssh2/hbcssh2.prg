@@ -8,7 +8,7 @@
 #include "fileio.ch"
 //#include "hbssh2.ch"
 
-#define  BUFFSIZE  32768
+#define  BUFFSIZE  131072
 #define  LIBSSH2_SFTP_S_IFDIR        0x04000     /* directory */
 
 FUNCTION hbc_ssh2_Connect( cAddr, nPort, cLogin, cPass, lSave )

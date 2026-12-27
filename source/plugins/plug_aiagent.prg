@@ -23,10 +23,14 @@ FUNCTION plug_aiagent( oEdit, cPath )
    LOCAL cHrb := "aiagent_class.hrb", cProjPath, arr, i
    LOCAL cName := "$AI Agent"
    LOCAL bWPane := {|o,l,y|
-      LOCAL nCol := Col(), nRow := Row()
+      LOCAL nCol := Col(), nRow := Row(), cLen, nchars
       DevPos( y, o:x1 )
       IF nStatus == S_INIT
-         DevOut( "AI Agent   F2: Menu  F3: New prompt F5: Cycle" )
+         cLen := Ltrim(Str(Len(o:aText))); nchars := Len(cLen)
+         DevOut( "AI Agent   F2: Menu" )
+         DevPos( y, o:x2 - 18 )
+         DevOut( PAdl(Ltrim(Str(o:nLine)),nchars) + "/" + cLen + "  " )
+         DevOut( "[" + Ltrim(Str(Int(o:nPos))) + "]" )
       ELSEIF nStatus == S_WAIT
          DevOut( "AI Agent " )
       ENDIF
@@ -133,7 +137,6 @@ FUNCTION plug_aiagent( oEdit, cPath )
 
 STATIC FUNCTION hag_Start()
 
-   //oClient:WriteTopPane()
    IF nStatus == S_INIT
    ELSEIF nStatus == S_WAIT
       IF Empty( oService:hOpt["cycle"] )
@@ -155,8 +158,7 @@ STATIC FUNCTION hag_OnKey( oEdit, nKeyExt )
 
    ELSEIF nKey == K_F2
 
-      hag_Menu()
-      RETURN -1
+      RETURN hag_Menu()
 
    ELSEIF nKey == K_F5
 
@@ -179,7 +181,8 @@ STATIC FUNCTION hag_OnKey( oEdit, nKeyExt )
 STATIC FUNCTION hag_Menu()
 
    LOCAL aMenu := { {"New prompt",,,"F3"}, {"Run agent cycle",,,"F5"}, ;
-   {"Clear context",,}, {"Load saved session",,}, {"Change model",,}, {"Exit",,,"F10"} }
+   {"Clear context",,}, {"Load saved session",,}, {"Change model",,}, ;
+   {"Run tests",,}, {"Exit",,,"F10"} }
    LOCAL i, xVal
 
    i := FMenu( oClient, aMenu, oClient:y1+2, oClient:x1+4 )
@@ -203,9 +206,14 @@ STATIC FUNCTION hag_Menu()
          hag_Textout( Chr(10) + oService:id + ": " + oService:cUrl )
       ENDIF
 
+   ELSEIF i == 6
+      hag_Tests()
+
+   ELSEIF i == 7
+      RETURN 0x4100000A
    ENDIF
 
-   RETURN Nil
+   RETURN -1
 
 STATIC FUNCTION hag_Ask( lContinue )
 
@@ -224,25 +232,27 @@ STATIC FUNCTION hag_Ask( lContinue )
       ELSE
          cPrompt := oService:cPrompt
       ENDIF
-      IF Empty( cPrompt := edi_MsgGet_ext( cPrompt, oClient:y1+2, oClient:x1+4, ;
-         oClient:y1+10, oClient:x2-12, oClient:cp,,, "Prompt" ) )
+      IF Empty( cPrompt := edi_MsgGet_ext( cPrompt, oClient:y1, oClient:x1, ;
+         oClient:y1+Int((oClient:y2-oClient:y1)/2)+2, oClient:x2, oClient:cp, .T.,, "Prompt" ) )
          RETURN Nil
       ENDIF
 
       hag_Textout( '"------ Prompt ' + Ltrim(Str( oService:nCyclesCurr+1 )) + ' ------"' )
       hag_Textout( "<hag> " + oService:ParsePrompt( cPrompt ) + " </hag>" )
       hag_Textout( '"------ Answer ------"' )
-      edi_Wait( "Wait..." )
-      oService:cPrompt := cPrompt
+     oService:cPrompt := cPrompt
       IF !oService:Send()
          hag_Textout( "Error sending prompt" )
          RETURN Nil
       ENDIF
    ENDIF
 
+   oService:hOpt["cycle"] := Nil
+   edi_Wait( "Wait..." )
    aAnswer := Wait4Ans()
    edi_Wait()
    IF Valtype( aAnswer ) == "C"
+      hag_Textout( aAnswer )
       RETURN Nil
    ELSEIF !Empty( aAnswer )
       IF Len( aAnswer ) == 1
@@ -281,8 +291,8 @@ STATIC FUNCTION hag_InitCycle()
       cPrompt := oService:cPrompt
    ENDIF
 
-   IF ( !Empty( cPrompt := edi_MsgGet_ext( cPrompt, oClient:y1+2, oClient:x1+4, ;
-      oClient:y1+10, oClient:x2-12, oClient:cp,,, "Prompt" ) ) .OR. ;
+   IF ( !Empty( cPrompt := edi_MsgGet_ext( cPrompt, oClient:y1, oClient:x1, ;
+      oClient:y1+Int((oClient:y2-oClient:y1)/2)+2, oClient:x2, oClient:cp, .T.,, "Prompt" ) ) .OR. ;
       !Empty( oService:cSystem ) ) .AND. Lastkey() != K_ESC
 
       oService:cPrompt := cPrompt
@@ -412,7 +422,7 @@ STATIC FUNCTION cbFunc( aAnswer, n, nDelayInCycle )
 
    RETURN Nil
 
-STATIC FUNCTION Wait4Ans()
+STATIC FUNCTION Wait4Ans( lNoTab )
 
    LOCAL aAns, nKey
 
@@ -424,7 +434,7 @@ STATIC FUNCTION Wait4Ans()
       IF nKey == K_ESC
          oService:Break()
          EXIT
-      ELSEIF nKey == K_CTRL_TAB .OR. nKey == K_SH_TAB
+      ELSEIF !Empty(lNoTab) .AND. (nKey == K_CTRL_TAB .OR. nKey == K_SH_TAB)
          IF Len( TEdit():aWindows ) == 1
             Hbc( oClient )
          ELSE
@@ -447,8 +457,8 @@ STATIC FUNCTION hag_SystemPrompt()
    IF File( cPath := ( LLM_Service():cProjPath + LLM_Service():cPromptsDir + hb_ps() + "system.txt" ) )
       oService:SetSystemPrompt( Memoread( cPath ) )
    ENDIF
-   IF !Empty( cQue := edi_MsgGet_ext( oService:cSystem, oClient:y1+2, oClient:x1+4, ;
-      oClient:y1+10, oClient:x2-12, oClient:cp,,, "System_prompt" ) )
+   IF !Empty( cQue := edi_MsgGet_ext( oService:cSystem, oClient:y1, oClient:x1, ;
+      oClient:y1+Int((oClient:y2-oClient:y1)/2)+2, oClient:x2, oClient:cp, .T.,, "System_prompt" ) )
       oService:cSystem := cQue
       RETURN .T.
    ENDIF
@@ -466,20 +476,9 @@ STATIC FUNCTION hag_Textout( cLine )
       oClient:InsText( n, 1, cLine )
    ENDIF
 
-   oClient:lWrap := .F.
    edi_Move( oClient, 71 )   // Go to end
-   oClient:lWrap := .T.
-   oClient:TextOut()
-   DO WHILE .T.
-      nLine := oClient:nyFirst + oClient:nLine
-      edi_Move( oClient, 106 )  // Go down
-      IF nLine == oClient:nyFirst + oClient:nLine
-         EXIT
-      ENDIF
-   ENDDO
-
-   edi_Move( oClient, 106 )  // Go down
-   edi_Move( oClient, 106 )  // Go down
+   edi_Move( oClient, 107, Int((oClient:y2-oClient:y1)/2) )  // Go up
+   edi_Move( oClient, 106, Int((oClient:y2-oClient:y1)/2) )  // Go down
    oClient:TextOut()
    IF hb_isFunction( "HWINDOW" )
       HWindow():GetMain():Refresh()
@@ -528,6 +527,9 @@ STATIC FUNCTION hag_LoadSession()
    NEXT
 
    IF ( i := FMenu( oClient, aSess, oClient:y1+2, oClient:x1+4 ) ) > 0
+      hag_SaveSession()
+      oService:ClearContext()
+
       hb_JsonDecode( Memoread( LLM_Service():cProjPath + aSess[i] ), @arr )
       IF !Empty( arr )
          IF Valtype( ATail( arr ) ) == "C"
@@ -571,6 +573,71 @@ STATIC FUNCTION hag_SaveSession()
    ENDIF
 
    RETURN Nil
+
+STATIC FUNCTION hag_Tests()
+
+   LOCAL cDir := "ai_tests", aDir, i, cText
+
+   IF !hb_dirExists( LLM_Service():cProjPath + cDir )
+      edi_Alert( cDir + " directory doesn't exist" )
+      RETURN Nil
+   ENDIF
+   IF Empty( aDir := Directory( LLM_Service():cProjPath + cDir + hb_ps() + "*.test" ) )
+      edi_Alert( cDir + " directory doesn't contain any test file" )
+      RETURN Nil
+   ENDIF
+
+   hag_SaveSession()
+   FOR i := 1 TO Len( aDir )
+      IF !Empty( cText := MemoRead( Directory( LLM_Service():cProjPath + cDir + hb_ps() + aDir[i,1] ) ) )
+         hag_RunTest( cText )
+      ENDIF
+   NEXT
+
+   RETURN Nil
+
+STATIC FUNCTION hag_RunTest( cText )
+
+   LOCAL n, aAns
+   LOCAL nCycles := 20, nDelayInCycle := 1
+
+   oService:lFinish := .F.
+   oService:ClearContext()
+   oService:cPrompt := cText
+
+   n := 1
+   DO WHILE n <= nCycles .AND. !oService:lFinish .AND. !Empty( oService:cPrompt )
+
+      hag_Textout( '"------ ' + Iif( n<0, "Last", Ltrim(Str(oService:nCyclesCurr+1)) ) + ' ------"' )
+      hag_Textout( "<hag> " + oService:ParsePrompt( oService:cPrompt ) + " </hag>" )
+      edi_Wait( "Wait (" + Ltrim(Str(oService:nCyclesCurr+1)) + ")" )
+
+      IF !oService:Send()
+         edi_Alert( "Error sending prompt" )
+         EXIT
+      ENDIF
+
+      aAns := Wait4Ans( .T. )
+
+      IF Valtype( aAns ) == "C"
+         RETURN Nil
+      ELSEIF Empty( aAns )
+         EXIT
+      ELSEIF Len( aAns ) == 1
+         hag_Textout( hb_ValToExp( aAns[1] ) )
+         EXIT
+      ENDIF
+
+      cbFunc( aAns, Iif( n==nCycles, -1, n ), nDelayInCycle )
+      n ++
+   ENDDO
+
+   edi_Wait()
+
+   oService:lFinish := .F.
+
+   RETURN Nil
+
 
 STATIC FUNCTION SetSyntax( cLang )
 

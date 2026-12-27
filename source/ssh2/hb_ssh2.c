@@ -7,7 +7,8 @@
 
 #include "hb_ssh2.h"
 
-#define  BUFFSIZE   32768
+#define  BUFFSIZE         32768
+#define  FILE_BUFFSIZE   131072
 
 static short int iSsh2Init = 0;
 static int( *pCallback )( HB_SSH2_SESSION * ) = NULL;
@@ -806,10 +807,10 @@ HB_FUNC( SSH2_SFTP_OPENFILE )
 
 HB_FUNC( SSH2_SFTP_READ )
 {
-   char buffer[BUFFSIZE];
+   char buffer[FILE_BUFFSIZE];
    int iBytesRead;
 
-   iBytesRead = hb_ssh2_SftpRead( ( HB_SSH2_SFTP_HANDLE * ) hb_parptr( 1 ), buffer, BUFFSIZE );
+   iBytesRead = hb_ssh2_SftpRead( ( HB_SSH2_SFTP_HANDLE * ) hb_parptr( 1 ), buffer, FILE_BUFFSIZE );
    if( iBytesRead >= 0 )
       hb_retclen( buffer, iBytesRead );
    else
@@ -832,10 +833,10 @@ HB_FUNC( SSH2_SFTP_READLEN )
 HB_FUNC( SSH2_SFTP_READRAW )
 {
    HB_SSH2_SFTP_HANDLE * pHandle = ( HB_SSH2_SFTP_HANDLE * ) hb_parptr( 1 );
-   char buffer[BUFFSIZE];
+   char buffer[FILE_BUFFSIZE];
    int rc;
 
-   rc = libssh2_sftp_read( pHandle->sftp_handle, buffer, BUFFSIZE );
+   rc = libssh2_sftp_read( pHandle->sftp_handle, buffer, FILE_BUFFSIZE );
    if( rc == LIBSSH2_ERROR_EAGAIN )
       hb_ssh2_WaitSocket( pHandle->pSess );
    hb_storni( rc, 2 );
