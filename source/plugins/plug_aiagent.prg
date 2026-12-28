@@ -32,7 +32,7 @@ FUNCTION plug_aiagent( oEdit, cPath )
          DevOut( PAdl(Ltrim(Str(o:nLine)),nchars) + "/" + cLen + "  " )
          DevOut( "[" + Ltrim(Str(Int(o:nPos))) + "]" )
       ELSEIF nStatus == S_WAIT
-         DevOut( "AI Agent " )
+         DevOut( "AI Agent Esc - Cancel" )
       ENDIF
 
       DevPos( nRow, nCol )
@@ -586,10 +586,11 @@ STATIC FUNCTION hag_Tests()
       edi_Alert( cDir + " directory doesn't contain any test file" )
       RETURN Nil
    ENDIF
+   aDir := ASort( aDir,,, {|z,y|z[1] < y[1]} )
 
    hag_SaveSession()
    FOR i := 1 TO Len( aDir )
-      IF !Empty( cText := MemoRead( Directory( LLM_Service():cProjPath + cDir + hb_ps() + aDir[i,1] ) ) )
+      IF !Empty( cText := MemoRead( LLM_Service():cProjPath + cDir + hb_ps() + aDir[i,1] ) )
          hag_RunTest( cText )
       ENDIF
    NEXT

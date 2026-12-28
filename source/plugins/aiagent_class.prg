@@ -212,7 +212,7 @@ METHOD ParseResult( cResult, nSec ) CLASS LLM_Service
    IF !Empty( pArr1 := hb_hGetDef( pArr, "usage", Nil ) )
       nComplTokens := pArr1["completion_tokens"]
       nPromptTokens := pArr1["prompt_tokens"]
-      cModel := hb_fnameName( hb_hGetDef( pArr, "model", "" ) )
+      cModel := hb_fnameName( Strtran( hb_hGetDef( pArr, "model", "" ), '\', '/' ) )
       IF !File( ::cProjPath + "stat.dbf" )
          dbCreate( ::cProjPath + "stat.dbf", { {"URL","C",30,0}, {"MODEL","C",30,0}, {"DT","D",8,0}, {"TM","C",8,0}, {"TOK_TO","N",7,0}, {"TOK_FROM","N",7,0}, {"SECONDS","N",5,0} } )
       ENDIF
